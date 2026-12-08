@@ -1,0 +1,5 @@
+database_url: "postgres://orders_user:orders_pass@postgres:5432/orders_db?sslmode=disable"
+http_addr: ":8082"
+grpc_addr: ":9091"
+kafka_addr: "kafka:9092"
+menu_grpc_addr: "menu:9090"

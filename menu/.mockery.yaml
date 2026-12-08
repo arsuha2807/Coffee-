@@ -1,0 +1,11 @@
+template: testify
+packages:
+    coffee/menu/internal/services/menuService:
+        config:
+            dir: "{{.InterfaceDir}}/mocks"
+            filename: "mocks.go"
+            pkgname: "mocks"
+            structname: "{{.InterfaceName}}"
+        interfaces:
+            Storage:
+            Cache:

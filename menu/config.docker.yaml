@@ -1,0 +1,5 @@
+database_url: "postgres://menu_user:menu_pass@postgres:5432/menu_db?sslmode=disable"
+http_addr: ":8081"
+grpc_addr: ":9090"
+kafka_addr: "kafka:9092"
+redis_addr: "redis:6379"

@@ -1,0 +1,17 @@
+syntax = "proto3";
+package coffee.menu.v1;
+option go_package = "coffee/menu/internal/pb/menu_api";
+import "google/api/annotations.proto";
+import "models/menu_model.proto";
+service MenuService {
+ rpc GetMenu(GetMenuRequest) returns (GetMenuResponse) { option (google.api.http) = { get: "/menu" }; }
+ rpc GetMenuItems(GetMenuItemsRequest) returns (GetMenuResponse) { option (google.api.http) = { post: "/menu/get-by-ids" body: "*" }; }
+ rpc UpsertMenuItem(UpsertMenuItemRequest) returns (coffee.menu.models.v1.MenuItem) { option (google.api.http) = { post: "/menu/upsert" body: "*" }; }
+ rpc GetStats(GetStatsRequest) returns (GetStatsResponse) { option (google.api.http) = { get: "/stats" }; }
+}
+message GetMenuRequest {}
+message GetMenuItemsRequest { repeated int64 item_ids = 1; }
+message GetMenuResponse { repeated coffee.menu.models.v1.MenuItem items = 1; }
+message UpsertMenuItemRequest { int64 id = 1; string name = 2; int64 price_kopecks = 3; bool available = 4; }
+message GetStatsRequest {}
+message GetStatsResponse { repeated coffee.menu.models.v1.Stat stats = 1; }

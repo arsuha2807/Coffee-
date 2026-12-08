@@ -1,0 +1,12 @@
+template: testify
+packages:
+    coffee/orders/internal/services/ordersService:
+        config:
+            dir: "{{.InterfaceDir}}/mocks"
+            filename: "mocks.go"
+            pkgname: "mocks"
+            structname: "{{.InterfaceName}}"
+        interfaces:
+            Storage:
+            Menu:
+            EventProducer:

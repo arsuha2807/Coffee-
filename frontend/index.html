@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кофейня</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px system-ui, sans-serif; background: #f5f0e9; color: #30251e; }
+header { background: #4b3328; color: white; padding: 20px max(20px, calc((100% - 1050px)/2)); }
+header h1 { margin: 0 0 5px; }
+header p { margin: 0; opacity: .8; }
+main { max-width: 1050px; margin: 24px auto; padding: 0 16px; }
+section { background: white; padding: 22px; border-radius: 12px; margin-bottom: 18px; }
+h2 { margin-top: 0; font-size: 21px; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+button { border: 0; background: #79513b; color: white; padding: 9px 14px; border-radius: 6px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+input { padding: 8px; border: 1px solid #d5c9bf; border-radius: 5px; max-width: 100%; }
+input[type=number] { width: 100px; }
+label { display: inline-flex; gap: 6px; align-items: center; margin: 5px; }
+table { border-collapse: collapse; width: 100%; }
+th,td { text-align: left; padding: 10px 6px; border-bottom: 1px solid #eee6de; }
+th { font-size: 13px; color: #725e51; }
+small { color: #77685e; }
+#message { min-height: 24px; margin: 10px 0; }
+a { color: #79513b; }
+@media (max-width: 720px) { .columns { grid-template-columns: 1fr; } section { padding: 12px; } }
+</style>
+</head>
+<body>
+<header><h1>Кофейня</h1><p>Предзаказ напитков и блюд</p></header>
+<main>
+<div id="message" role="status"></div>
+<div class="columns">
+<section><h2>Меню</h2><table><thead><tr><th>Название</th><th>Цена</th><th>Количество</th></tr></thead><tbody id="menu"></tbody></table><p>Итого: <strong id="total">0,00 ₽</strong></p><button id="create">Оформить заказ</button></section>
+<section><h2>Управление меню</h2><form id="edit"><label>Название <input id="name" required maxlength="120"></label><label>Цена, ₽ <input id="price" type="number" min="0.01" max="10000000" step="0.01" required></label><label><input id="available" type="checkbox" checked> Доступна</label><p><button type="submit">Сохранить</button> <button type="button" id="reset">Новая позиция</button></p><small id="editing">Добавление новой позиции</small></form><hr><table><tbody id="admin"></tbody></table></section>
+</div>
+<section><h2>Заказы</h2><button id="refresh">Обновить</button><table><thead><tr><th>№</th><th>Состав</th><th>Сумма</th><th>Статус</th><th></th></tr></thead><tbody id="orders"></tbody></table></section>
+<section><h2>Популярность позиций</h2><small>Данные обновляются после обработки события Kafka.</small><table><thead><tr><th>Позиция</th><th>Заказано, шт.</th></tr></thead><tbody id="stats"></tbody></table></section>
+<p><a href="http://localhost:8081/docs/" target="_blank">Swagger меню</a> · <a href="http://localhost:8082/docs/" target="_blank">Swagger заказов</a> · <a href="http://localhost:8083" target="_blank">Kafka UI</a></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let menu = [], editId = 0;
+const rub = kopecks => (Number(kopecks || 0) / 100).toLocaleString('ru-RU', {style:'currency', currency:'RUB'});
+async function request(path, method = 'GET', body) {
+  const options = {method};
+  if (body !== undefined) { options.headers = {'Content-Type':'application/json'}; options.body = JSON.stringify(body); }
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || response.statusText);
+  return data;
+}
+function row(table, values) {
+  const tr = $(table).insertRow();
+  for (const value of values) {
+    const td = tr.insertCell();
+    if (value instanceof Node) td.appendChild(value); else td.textContent = value;
+  }
+}
+function button(text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b; }
+function total() {
+  let sum = 0;
+  for (const item of menu) sum += Number(item.priceKopecks) * Number($('qty-' + item.id)?.value || 0);
+  $('total').textContent = rub(sum);
+}
+async function loadMenu() {
+  menu = (await request('/menu')).items || [];
+  $('menu').replaceChildren(); $('admin').replaceChildren();
+  for (const item of menu) {
+    const q = document.createElement('input'); q.type = 'number'; q.min = 0; q.max = 1000; q.value = 0; q.id = 'qty-' + item.id; q.disabled = !item.available; q.oninput = total;
+    row('menu', [item.name, rub(item.priceKopecks), q]);
+    row('admin', [item.name, item.available ? 'В продаже' : 'Недоступна', button('Изменить', () => {
+      editId = Number(item.id); $('name').value = item.name; $('price').value = Number(item.priceKopecks)/100; $('available').checked = !!item.available; $('editing').textContent = 'Редактирование № ' + editId;
+    })]);
+  }
+  total();
+}
+const statuses = {created:'Создан', preparing:'Готовится', ready:'Готов'};
+async function loadOrders() {
+  const orders = (await request('/orders')).orders || [];
+  $('orders').replaceChildren();
+  for (const order of orders) {
+    const next = order.status === 'created' ? 'preparing' : order.status === 'preparing' ? 'ready' : null;
+    row('orders', [order.id, (order.items || []).map(x => x.name + ' × ' + x.quantity).join(', '), rub(order.totalKopecks), statuses[order.status] || order.status, next ? button(statuses[next], () => run(async () => { await request('/orders/' + order.id + '/status', 'PATCH', {status:next}); await loadOrders(); })) : '']);
+  }
+}
+async function loadStats() {
+  const stats = (await request('/stats')).stats || [];
+  $('stats').replaceChildren();
+  for (const s of stats) row('stats', [s.name, s.orderedQuantity || 0]);
+}
+async function run(fn) { try { $('message').textContent = ''; await fn(); } catch (e) { $('message').textContent = 'Ошибка: ' + e.message; } }
+$('create').onclick = () => run(async () => {
+  const items = menu.map(x => ({itemId:x.id, quantity:Number($('qty-' + x.id).value)})).filter(x => x.quantity > 0);
+  if (!items.length) throw new Error('Выберите позиции');
+  $('create').disabled = true;
+  try { const order = await request('/orders', 'POST', {items}); await loadMenu(); await loadOrders(); await loadStats(); $('message').textContent = 'Заказ № ' + order.id + ' оформлен'; }
+  finally { $('create').disabled = false; }
+});
+function reset() { editId = 0; $('edit').reset(); $('editing').textContent = 'Добавление новой позиции'; }
+$('reset').onclick = reset;
+$('edit').onsubmit = e => { e.preventDefault(); run(async () => {
+  await request('/menu/upsert', 'POST', {id:editId, name:$('name').value, priceKopecks:Math.round(Number($('price').value)*100), available:$('available').checked}); reset(); await loadMenu(); await loadStats();
+}); };
+$('refresh').onclick = () => run(async () => { await loadOrders(); await loadStats(); });
+run(async () => { await loadMenu(); await loadOrders(); await loadStats(); });
+</script>
+</body>
+</html>

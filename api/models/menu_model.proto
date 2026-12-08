@@ -1,0 +1,5 @@
+syntax = "proto3";
+package coffee.menu.models.v1;
+option go_package = "coffee/menu/internal/pb/models";
+message MenuItem { int64 id = 1; string name = 2; int64 price_kopecks = 3; bool available = 4; }
+message Stat { int64 item_id = 1; string name = 2; int64 ordered_quantity = 3; }

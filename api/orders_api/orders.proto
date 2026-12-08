@@ -1,0 +1,16 @@
+syntax = "proto3";
+package coffee.orders.v1;
+option go_package = "coffee/orders/internal/pb/orders_api";
+import "google/api/annotations.proto";
+import "models/order_model.proto";
+service OrdersService {
+ rpc CreateOrder(CreateOrderRequest) returns (coffee.orders.models.v1.Order) { option (google.api.http) = { post: "/orders" body: "*" }; }
+ rpc GetOrder(GetOrderRequest) returns (coffee.orders.models.v1.Order) { option (google.api.http) = { get: "/orders/{id}" }; }
+ rpc GetOrders(GetOrdersRequest) returns (GetOrdersResponse) { option (google.api.http) = { get: "/orders" }; }
+ rpc UpdateStatus(UpdateStatusRequest) returns (coffee.orders.models.v1.Order) { option (google.api.http) = { patch: "/orders/{id}/status" body: "*" }; }
+}
+message CreateOrderRequest { repeated coffee.orders.models.v1.Quantity items = 1; }
+message GetOrderRequest { int64 id = 1; }
+message GetOrdersRequest {}
+message GetOrdersResponse { repeated coffee.orders.models.v1.Order orders = 1; }
+message UpdateStatusRequest { int64 id = 1; string status = 2; }
